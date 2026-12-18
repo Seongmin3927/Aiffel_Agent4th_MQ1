@@ -1,0 +1,46 @@
+# ===== Secrets / env (절대 커밋 금지) =====
+.env
+.env.*
+!.env.example
+.mcp.json
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ===== Virtualenv =====
+.venv/
+venv/
+env/
+ENV/
+
+# ===== Supabase =====
+supabase/.temp/
+supabase/.branches/
+
+# ===== 업로드/산출물 (개인정보 포함 가능) =====
+uploads/
+data/
+*.xlsx
+*.xls
+*.csv
+!**/example*.csv
+!**/sample*.csv
+
+# ===== IDE / OS =====
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ===== 로그 =====
+*.log
+logs/
