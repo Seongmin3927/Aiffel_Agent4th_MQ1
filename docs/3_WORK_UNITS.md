@@ -47,7 +47,7 @@ M0(스캐폴드·스키마 확정)
 | M3 | DB 계층(로컬 Postgres) | M0 | CRUD 스크립트(가짜 owner_id) | 30m | ☑ (2026-12-18, 핸드오프: [M3](progress/M3_db_handoff.md)) |
 | M4 | 인증(Supabase Auth+쿠키) | M0 | 임시 보호 라우트 접근/차단 | 40m | ☑ (2026-12-18, 핸드오프: [M4](progress/M4_auth_handoff.md)) |
 | M5 | 웹 통합 + 템플릿 | M1~M4 | 로그인→업로드→편성 E2E(로컬) | 45m | ☑ (2026-12-18, 핸드오프: [M5](progress/M5_web_handoff.md)) |
-| M6 | 배포 + Supabase 이식 | M5 | 공개 URL 동작·RLS | 35m | ☐ |
+| M6 | 배포 + Supabase 이식 | M5 | 공개 URL 동작·RLS | 35m | ☑ (2026-12-18, 핸드오프: [M6](progress/M6_deploy_handoff.md)) · 배포: https://aiffel-agent4th-mq1.onrender.com |
 
 ---
 
