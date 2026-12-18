@@ -1,0 +1,36 @@
+# ===========================================================================
+# render.yaml — Render Blueprint (M6 배포)
+# 근거: docs/2_TECH_SPEC.md §2.5, §2.13 / docs/3_WORK_UNITS.md M6
+#
+# 사용: GitHub 연동 후 Render 대시보드 → "New +" → "Blueprint" 로 이 레포 선택하면
+#       아래 설정대로 Web Service 가 생성된다. (MCP 우선 원칙이나 Render MCP 미연결 시 이 Blueprint 사용)
+#
+# 보안(절대원칙): 시크릿 값은 이 파일/레포에 넣지 않는다. sync:false 로 두어
+#   Render 대시보드에서 "사장님이 직접" 값을 입력한다(로그·코드·저장소에 남기지 않음).
+# ===========================================================================
+services:
+  - type: web
+    name: youth-grouping
+    runtime: python
+    plan: free                       # 무료 티어(콜드 스타트 있음 — PRD §1.7-B)
+    region: singapore                # 필요 시 대시보드에서 변경
+    branch: main
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn back.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      # --- 비밀 아님: 고정값 ---
+      - key: APP_ENV
+        value: production            # production → 쿠키 Secure 자동 적용(back/auth.py)
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      # --- 시크릿: 대시보드에서 사장님이 직접 입력(sync:false → 레포에 값 미저장) ---
+      - key: DATABASE_URL            # Supabase Postgres: postgresql+psycopg://...  (세션 풀러 5432 권장)
+        sync: false
+      - key: SUPABASE_URL            # https://kixbcsanyjvadgvcjqbu.supabase.co
+        sync: false
+      - key: SUPABASE_ANON_KEY       # 공개(anon) 키만. service_role 금지
+        sync: false
+      - key: SUPABASE_JWT_SECRET     # Project Settings → API → JWT(legacy HS256) 시크릿. 서버 전용
+        sync: false

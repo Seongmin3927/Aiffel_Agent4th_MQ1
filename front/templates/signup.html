@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}회원가입 · 청년부 조편성 보조{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>회원가입</h1>
+  {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+  <form action="/signup" method="post">
+    <label for="email">이메일</label>
+    <input type="email" id="email" name="email" value="{{ email or '' }}" autocomplete="username" required>
+    <label for="password">비밀번호</label>
+    <input type="password" id="password" name="password" autocomplete="new-password" required>
+    <div class="hint">최소 8자 이상, 영문자와 숫자를 모두 포함해야 합니다.</div>
+    <div class="form-actions">
+      <button type="submit" class="btn">가입하기</button>
+      <a href="/login">이미 계정이 있으신가요? 로그인</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

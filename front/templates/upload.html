@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}업로드 · 청년부 조편성 보조{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>파일 업로드</h1>
+  <p class="muted">
+    <strong>인적사항</strong> 파일과 <strong>출석부</strong> 파일을 각각 지정해 주세요
+    (.xlsx 또는 .csv). 이름을 기준으로 병합하고 출석률을 계산합니다.
+  </p>
+  {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+  {% if notice %}<div class="alert ok">{{ notice }}</div>{% endif %}
+
+  <form action="/upload" method="post" enctype="multipart/form-data">
+    <label for="members_file">① 인적사항 파일 (이름·성별·나이/출생연도·기존조)</label>
+    <input type="file" id="members_file" name="members_file" accept=".xlsx,.csv" required>
+    <label for="attendance_file">② 출석부 파일 (이름·모임별 출석)</label>
+    <input type="file" id="attendance_file" name="attendance_file" accept=".xlsx,.csv" required>
+    <div class="form-actions">
+      <button type="submit" class="btn">업로드 · 병합</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

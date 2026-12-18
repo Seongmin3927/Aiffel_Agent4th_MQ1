@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}청년부 조편성 보조{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <span class="brand"><a href="/">청년부 조편성 보조</a></span>
+    <nav>
+      {% if user %}
+        <a href="/upload">업로드</a>
+        <a href="/members">명단</a>
+        <a href="/grouping">조편성</a>
+        <form action="/logout" method="post">
+          <button type="submit" class="btn secondary">로그아웃</button>
+        </form>
+      {% else %}
+        <a href="/login">로그인</a>
+        <a href="/signup">회원가입</a>
+      {% endif %}
+    </nav>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

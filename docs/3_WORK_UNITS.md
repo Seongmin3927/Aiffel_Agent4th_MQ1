@@ -1,86 +1,118 @@
 # 3. WORK UNITS — 단위 작업 명세서
 
-> 청년부 조편성 보조 웹앱 (MVP) · 구현 작업 단위
+> 청년부 조편성 보조 웹앱 (MVP) · 구현 작업 단위(모듈)
 > 최종 수정: 2026-12-18 · 관련: [2_TECH_SPEC.md](2_TECH_SPEC.md)
 
-구현 가용 시간이 매우 짧다(전체 5시간, 계획 포함). 아래 순서대로 **W0 → W9** 진행하며, 각 단위는 **독립적으로 완료 가능한 최소 작업**이다. ⏱ 시간은 목표치이며, 밀리면 "비목표"로 밀어내 스코프를 지킨다.
+## 3.0 작성 원칙 — 왜 모듈·세션으로 쪼개는가
+- 큰 작업을 한 번에 뭉쳐 구현하면 오류가 많다. **작은 모듈로 나눠 순서대로 구현·검증**하면 오류가 준다.
+- LLM 작업 시 한 세션에서 너무 길어지면 **컨텍스트 오버플로우/품질 저하** 위험이 크다.
+- 따라서 **모듈 1개 = 세션(대화창) 1개**로 작업하고, 모듈이 끝나면 **핸드오프 요약 파일**을 남겨 다음 세션이 그걸 읽고 이어간다.
+- **각 모듈은 반드시 구현 후 독립적으로 테스트 가능**해야 한다(의존 대상이 없으면 **목업/더미데이터**로 검증).
 
-## 진행 상태표
-| ID | 작업 | 선행 | ⏱ 목표 | 상태 |
-|----|------|------|--------|------|
-| W0 | 프로젝트 초기화 | - | 10m | ☐ |
-| W1 | Supabase 설정(테이블·RLS·Auth) | W0 | 25m | ☐ |
-| W2 | FastAPI 뼈대 + 설정 로딩 | W0 | 15m | ☐ |
-| W3 | 인증(가입/로그인/로그아웃/보호) | W1,W2 | 40m | ☐ |
-| W4 | 업로드 파싱·병합·저장 | W1,W2 | 40m | ☐ |
-| W5 | 조편성 엔진(휴리스틱) | W4 | 45m | ☐ |
-| W6 | 편성 실행·결과 저장·통계 | W5 | 25m | ☐ |
-| W7 | 최소 프론트 템플릿 | W2 | 30m | ☐ |
-| W8 | 보안 점검 + 로컬 통합 테스트 | W3~W7 | 20m | ☐ |
-| W9 | GitHub + Render 배포 | W8 | 30m | ☐ |
+## 3.1 세션 작업 규칙 (모든 모듈 공통)
+1. **세션 시작 시 읽기 순서**: 루트 `CLAUDE.md` → `docs/`(README·PRD·TECH_SPEC·본 문서·CHECKLIST) → **`docs/progress/`의 최신 핸드오프 파일**.
+2. 해당 모듈만 구현한다. 스코프 밖([1_PRD.md](1_PRD.md) 비목표)은 건드리지 않는다.
+3. **독립 테스트를 통과**시킨다(아래 각 모듈의 "독립 테스트" 기준).
+4. 모듈 종료 시 **핸드오프 파일 작성**: `docs/progress/M<n>_<slug>_handoff.md` (양식 §3.2).
+5. [3_WORK_UNITS.md](3_WORK_UNITS.md) 상태표와 [4_FINAL_CHECKLIST.md](4_FINAL_CHECKLIST.md) 해당 항목을 갱신한다.
 
----
+## 3.2 핸드오프 파일 양식 (`docs/progress/M<n>_<slug>_handoff.md`)
+```markdown
+# M<n> <모듈명> 핸드오프
+- 날짜 / 세션:
+## 완료한 것
+## 주요 결정·변경 (PRD/TECH_SPEC와 달라진 점 있으면 명시)
+## 추가·수정된 파일 & 공개 인터페이스 (함수 시그니처/라우트/스키마)
+## 테스트 방법과 결과 (명령어 + 통과 여부)
+## 다음 모듈이 알아야 할 것 (입출력 계약, 가정)
+## 미해결 / 주의 / TODO
+```
 
-## W0 — 프로젝트 초기화
-- **목표**: 개발 토대 마련.
-- **작업**: 폴더 구조([2_TECH_SPEC.md](2_TECH_SPEC.md) §2.10) 생성, venv, `requirements.txt`(fastapi, uvicorn, jinja2, python-multipart, pandas, openpyxl, httpx, python-jose, supabase 등), `.gitignore`, `.env.example`.
-- **완료 기준**: `uvicorn`으로 빈 앱이 뜨고 `/healthz`가 200.
+## 3.3 모듈 의존 & 순서
+```
+M0(스캐폴드·스키마 확정)
+ ├─► M1(파싱·순수함수)        ┐
+ ├─► M2(조편성 엔진·순수함수)  ├─► M5(웹 통합 + 템플릿) ─► M6(배포·이식)
+ ├─► M3(DB 계층)              │
+ └─► M4(인증)                 ┘
+```
+> M1·M2는 DB/웹 없이 **가장 먼저 독립 테스트**가 되는 순수 로직이라 앞에 둔다. M5에서 M1~M4를 결합한다.
 
-## W1 — Supabase 설정
-- **목표**: DB·인증 백엔드 준비.
-- **작업**: Supabase 프로젝트 생성, §2.4 DDL로 테이블 생성, **RLS 활성화 + 소유자 정책**, Auth(이메일/비밀번호) 활성, 키 확보(`URL`, `anon`, `JWT secret`).
-- **완료 기준**: 테이블 3종 존재, RLS on, `.env`에 키 입력.
-- **⚠️ 보안**: service_role 키는 서버 전용. 클라이언트 코드/템플릿에 절대 삽입 금지.
-
-## W2 — FastAPI 뼈대
-- **목표**: 앱 골격·설정.
-- **작업**: `main.py`(앱, 템플릿, static), env 로딩, `/healthz`, Supabase 클라이언트 유틸(`supabase_client.py`).
-- **완료 기준**: 설정이 env에서 로드되고 앱 기동.
-
-## W3 — 인증
-- **목표**: 가입/로그인/로그아웃 + 보호.
-- **작업**: `auth.py` — Supabase Auth REST 호출(가입·로그인), **httpOnly 쿠키 발급**, **JWT 서명 검증 의존성**(`get_current_user`), 보호 라우트에 적용, 미인증 시 `/login` 리다이렉트.
-- **완료 기준**: 가입→로그인 후 보호 페이지 접근 가능, 로그아웃/비로그인 시 차단. 비밀번호·토큰은 로그 미기록.
-- **검증(FR-2)**: 비로그인으로 `/upload`,`/grouping`,`/members` 접근 → 차단 확인.
-
-## W4 — 업로드 파싱·병합·저장
-- **목표**: 파일 → 정규화된 멤버 데이터.
-- **작업**: `parsing.py` — .xlsx/.csv 로드(pandas), 필수 컬럼 검증, **이름 키로 인적사항+출석부 병합**, **출석률 산출**(출석수/전체), `members` upsert(owner_id 주입).
-- **완료 기준**: 샘플 파일 업로드 → 명단·출석률이 DB에 저장되고 `/members`에 표시.
-- **검증**: 필수 컬럼 누락/잘못된 확장자/과대 용량 → 명확한 오류 메시지.
-
-## W5 — 조편성 엔진
-- **목표**: 균형 + 이전중복 최소화 초안 생성.
-- **작업**: `grouping.py` — 비용 함수(크기·성비·출석률·나이 분산 + 이전쌍 수), random-restart + swap 로컬탐색, 최적 후보 선택. 이전 편성에서 쌍집합 `P` 구성(없으면 w_prev=0).
-- **완료 기준**: 멤버 N명·조 k개 입력 → 조별 배정 결과와 비용이 반환됨. 재실행 시 이전 중복 쌍 수가 감소.
-- **참고**: 알고리즘 상세 §2.7.
-
-## W6 — 편성 실행·결과 저장·통계
-- **목표**: 엔진을 라우트/화면과 연결.
-- **작업**: `POST /grouping`(조 개수·가중치 수신 → 엔진 호출 → `groupings`/`grouping_assignments` 저장), 결과 조회 `GET /grouping/{id}`, 조별 통계(인원·성비·평균 출석률·평균 나이) 계산.
-- **완료 기준**: 화면에서 편성 실행 → 조별 명단 + 통계 표시, 결과가 저장되어 다음 실행에 반영.
-
-## W7 — 최소 프론트 템플릿
-- **목표**: 사용 가능한 최소 UI.
-- **작업**: Jinja2 템플릿 — `login`, `signup`, `upload`, `grouping`(조 개수 입력), `result`(조별 표+통계). 스타일은 최소(가독성만).
-- **완료 기준**: 로그인→업로드→편성→결과까지 화면으로 완주.
-
-## W8 — 보안 점검 + 로컬 통합 테스트
-- **목표**: 보안 요건 + 기본 동작 보장.
-- **작업**: [4_FINAL_CHECKLIST.md](4_FINAL_CHECKLIST.md)의 보안 항목 점검(쿠키 플래그, RLS, 키 노출, .env 추적 제외, 업로드 검증, 로그). 시나리오(§1.5) 1회 완주.
-- **완료 기준**: 체크리스트 보안 항목 전부 ☑, 핵심 시나리오 통과.
-
-## W9 — GitHub + Render 배포
-- **목표**: 공개 URL 서비스.
-- **작업**: `git init`·커밋(.env 제외 확인), GitHub repo push, Render Web Service 생성(repo 연결, Build/Start 명령·env 등록), 쿠키 `secure=True`·`APP_ENV=production` 적용.
-- **완료 기준**: 공개 URL에서 가입·로그인·업로드·편성 동작.
-- **참고**: Render는 CLI 단독이 아니라 **GitHub 연동**이 정석([1_PRD.md](1_PRD.md) D4).
+## 3.4 진행 상태표
+| ID | 모듈(세션) | 선행 | 독립 테스트 수단 | ⏱ 목표 | 상태 |
+|----|-----------|------|------------------|--------|------|
+| M0 | 스캐폴드 + 더미데이터 스키마 확정 | - | 앱 기동·더미 로드 | 20m | ☑ (2026-12-18, 핸드오프: [M0](progress/M0_scaffold_handoff.md)) |
+| M1 | 파싱 모듈(xlsx/csv→레코드) | M0 | pytest + 더미데이터 | 35m | ☑ (2026-12-18, 핸드오프: [M1](progress/M1_parsing_handoff.md)) |
+| M2 | 조편성 엔진(휴리스틱) | M0 | pytest + 목업 멤버 | 45m | ☑ (2026-12-18, 핸드오프: [M2](progress/M2_grouping_handoff.md)) |
+| M3 | DB 계층(로컬 Postgres) | M0 | CRUD 스크립트(가짜 owner_id) | 30m | ☑ (2026-12-18, 핸드오프: [M3](progress/M3_db_handoff.md)) |
+| M4 | 인증(Supabase Auth+쿠키) | M0 | 임시 보호 라우트 접근/차단 | 40m | ☑ (2026-12-18, 핸드오프: [M4](progress/M4_auth_handoff.md)) |
+| M5 | 웹 통합 + 템플릿 | M1~M4 | 로그인→업로드→편성 E2E(로컬) | 45m | ☑ (2026-12-18, 핸드오프: [M5](progress/M5_web_handoff.md)) |
+| M6 | 배포 + Supabase 이식 | M5 | 공개 URL 동작·RLS | 35m | ☐ |
 
 ---
 
-## 시간이 부족할 때 희생 순서 (스코프 가드)
-1. W7 스타일 → 최소 HTML만.
-2. W5 반복 횟수 축소(품질↓ 허용).
-3. W9 배포는 로컬 데모로 대체(단, 목표엔 포함).
-4. CSRF 폼토큰 등 "여유 시" 항목 생략(SameSite로 1차 방어 유지).
-> 절대 희생 금지: 로그인 필수(FR-2), RLS·키 보안, .env 미커밋.
+## M0 — 스캐폴드 + 더미데이터 스키마 확정
+- **목표**: 개발 토대 + **실제 데이터 컬럼 구조 확정**(이후 모든 모듈의 기준).
+- **작업**: 폴더(`front/`,`back/`,`DB/`) · venv · `requirements.txt`(fastapi, uvicorn, jinja2, python-multipart, pandas, openpyxl, httpx, python-jose, sqlalchemy, psycopg[binary], pytest) · `.gitignore` · `.env.example` · 최소 FastAPI(`back/main.py`, `/healthz`). **`DB/sample_data/`의 업로드된 더미 2종을 열어 실제 컬럼/타입 파악 → 확정 스키마를 핸드오프에 기록**.
+- **독립 테스트**: `uvicorn back.main:app` → `/healthz` 200. 더미 파일을 pandas로 읽어 컬럼명·행수 출력.
+- **완료 기준**: 앱 기동 + 확정 데이터 스키마 문서화.
+- **핸드오프**: `M0_scaffold_handoff.md` — 확정 컬럼/타입, requirements, 폴더 상태.
+
+## M1 — 파싱 모듈 (순수 함수)
+- **목표**: 파일 → 정규화된 멤버 레코드(+출석률). **DB·웹 의존 없음**.
+- **작업**: `back/parsing.py` — .xlsx/.csv 로드, 필수 컬럼 검증, **이름 키로 인적사항+출석부 병합**, 출석률 산출. 입력은 파일경로/바이트, 출력은 dict 리스트.
+- **독립 테스트**: `DB/sample_data/`의 더미 2종을 넣어 **pytest**로 결과·출석률 검증. 잘못된 파일/누락 컬럼 → 명확한 예외.
+- **완료 기준**: 더미로 파싱·병합·출석률 통과, 오류 케이스 처리.
+- **핸드오프**: `M1_parsing_handoff.md` — 함수 시그니처, 입출력 스키마, 엣지 처리.
+
+## M2 — 조편성 엔진 (순수 함수)
+- **목표**: 멤버 리스트 → 균형 + 이전중복 최소화 배정. **DB·웹 의존 없음**.
+- **작업**: `back/grouping.py` — 비용 함수(크기·성비·출석률·나이 분산 + 이전쌍 수), random-restart + swap 로컬탐색, 최적 선택. 입력에 이전 쌍집합 `P`(옵션).
+- **독립 테스트**: **목업 멤버 데이터**(또는 M1 출력)로 pytest — 조 크기 균등, 성비/출석률/나이 편차 감소, `P` 주면 중복 쌍 수 감소 확인.
+- **완료 기준**: 목업으로 재현 가능한 균형 결과 + 비용 반환.
+- **핸드오프**: `M2_grouping_handoff.md` — 엔진 API, 가중치 기본값, 통계 산출식.
+
+## M3 — DB 계층 (로컬 Postgres)
+- **목표**: 이식 가능한 저장소. **웹·인증 없이 테스트**.
+- **작업**: 로컬 Postgres 기동(설치 또는 `DB/docker-compose.yml`) · `DB/schema.sql`(pgcrypto 포함) 적용 · `back/db.py`(SQLAlchemy 엔진/세션, `DATABASE_URL`) · members/groupings/assignments **CRUD 함수(항상 `owner_id` 범위)**.
+- **독립 테스트**: **가짜 owner_id**로 insert/select 스크립트 — 소유자 범위 조회가 타 사용자 데이터를 배제하는지 확인. (여유 시 M1 출력 저장도)
+- **완료 기준**: 테이블 3종 생성 + 소유자 범위 CRUD 동작.
+- **핸드오프**: `M3_db_handoff.md` — 모델/리포 함수, DATABASE_URL 형식.
+
+## M4 — 인증 (Supabase Auth + 쿠키)
+- **목표**: 가입/로그인/로그아웃 + 보호. **다른 기능 없이 테스트**.
+- **작업**: Supabase 프로젝트(인증용, MCP 우선) · 이메일 확인 OFF · 비밀번호 길이·복잡도 · `back/auth.py`(Auth REST 호출, **httpOnly 쿠키**, **JWT 서명 검증 의존성 `get_current_user`→owner_id**) · **임시 보호 라우트** 하나.
+- **독립 테스트**: 가입→로그인 후 임시 보호 라우트 200, 비로그인 시 401/리다이렉트. 쿠키 플래그 확인.
+- **완료 기준**: 인증 왕복 + 보호 동작. 비밀번호·토큰 로그 미기록.
+- **핸드오프**: `M4_auth_handoff.md` — `get_current_user` 사용법, 쿠키 이름/옵션, owner_id 획득.
+
+## M5 — 웹 통합 + 템플릿
+- **목표**: M1~M4를 라우트·화면으로 결합(E2E).
+- **작업**: 라우트(`/upload`,`/members`,`/grouping`,`/grouping/{id}`) — 인증 의존성으로 owner_id 획득 → 파서(M1)·엔진(M2)·DB(M3) 호출(모두 소유자 범위). `front/templates`(login, signup, upload, grouping, result) + `front/static` 최소 스타일. 조별 통계 표시.
+- **독립 테스트**: 로컬에서 로그인 → **더미 업로드 → 편성 실행 → 결과·통계** 완주. 재실행 시 이전 중복 감소 확인.
+- **완료 기준**: 핵심 시나리오([1_PRD.md](1_PRD.md) §1.5) 로컬 통과 + 보안 점검([4_FINAL_CHECKLIST.md](4_FINAL_CHECKLIST.md) §B).
+- **핸드오프**: `M5_web_handoff.md` — 라우트 목록, 화면 상태, 남은 것.
+
+## M6 — 배포 + Supabase 이식
+- **목표**: 공개 URL 서비스 + 클라우드 DB.
+- **작업**: `git init`·커밋(.env 제외) · GitHub push · **Render Web Service(MCP 우선)** · **Supabase에 `DB/schema.sql` + `policies_supabase.sql`(RLS) 적용** · (데이터 있으면) 마이그레이션 · Render env `DATABASE_URL`=Supabase·`APP_ENV=production`·쿠키 `secure=True`.
+- **독립 테스트**: 공개 URL에서 가입·로그인·업로드·편성 동작, **Supabase RLS 활성** 확인.
+- **완료 기준**: [4_FINAL_CHECKLIST.md](4_FINAL_CHECKLIST.md) §D 통과.
+- **핸드오프**: `M6_deploy_handoff.md` — 배포 URL, 이식 결과, 남은 하드닝(§F).
+
+---
+
+## 3.5 더미데이터 위치 (지정)
+- **자리**: `DB/sample_data/` (설명·기대 컬럼은 [DB/sample_data/README.md](../DB/sample_data/README.md))
+- **올릴 파일 2종**:
+  - `DB/sample_data/members_sample.xlsx` — **인적사항**(이름·성별·생년/나이·(선택)학년·연락처)
+  - `DB/sample_data/attendance_sample.xlsx` — **출석부**(이름·날짜별 출석 또는 출석 횟수)
+- M0에서 이 파일들을 열어 **실제 컬럼으로 스키마를 확정**하고, M1 파싱·M2 엔진 테스트의 입력으로 재사용한다.
+- (대안) 한 `.xlsx`에 **시트 2개**(인적사항/출석부)로 올려도 됨 — 이 경우 M0에서 시트 기준으로 처리.
+
+## 3.6 시간이 부족할 때 희생 순서 (스코프 가드)
+1. M5 템플릿 스타일 → 최소 HTML.
+2. M2 반복 횟수 축소(품질↓ 허용).
+3. M6 배포·이식은 로컬 데모로 대체(절차는 문서로 남김).
+4. CSRF 폼토큰 등 "여유 시" 생략(SameSite 1차 방어 유지).
+> 절대 희생 금지: 로그인 필수(FR-2), **앱레벨 소유자 필터**, 키 보안, `.env`·`DATABASE_URL` 미커밋, **모듈별 핸드오프 작성**.

@@ -1,0 +1,23 @@
+# 청년부 조편성 보조 웹앱 — 의존성 (M0 스캐폴드)
+# 설치: pip install -r requirements.txt
+
+# --- 웹 프레임워크 / 서버 ---
+fastapi
+uvicorn[standard]
+jinja2
+python-multipart          # 파일 업로드(multipart/form-data)
+
+# --- 데이터 파싱 ---
+pandas
+openpyxl                  # .xlsx 읽기/쓰기
+
+# --- 인증 (Supabase Auth REST 호출 + JWT 검증) ---
+httpx                     # Supabase Auth REST 호출
+python-jose[cryptography] # JWT(HS256) 서명 검증
+
+# --- DB 계층 (DATABASE_URL 교체로 로컬↔Supabase 이식) ---
+sqlalchemy
+psycopg[binary]
+
+# --- 테스트 ---
+pytest

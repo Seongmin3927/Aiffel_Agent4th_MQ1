@@ -1,0 +1,5 @@
+이 폴더에서 프로젝트를 진행 할꺼야.
+이 폴더를 git으로 초기화하고, github repo를 새로 만들어서 연결해.
+repo 이름은 Aiffel_Agent4th_MQ1
+repo는 공개로 만들어
+임시로 README.md 와 .gitignore 만들어서 첫 커밋하고 push해줘

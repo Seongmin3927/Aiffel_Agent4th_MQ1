@@ -1,0 +1,35 @@
+# ===========================================================================
+# DB/docker-compose.yml — 로컬 개발용 Postgres (1단계)
+#
+# 기동:   docker compose -f DB/docker-compose.yml up -d
+# 스키마: docker compose -f DB/docker-compose.yml exec -T db \
+#           psql -U dev -d groupingdb < DB/schema.sql
+#   (또는 로컬 psql:  psql "postgresql://dev:devpass@localhost:5432/groupingdb" -f DB/schema.sql)
+# 중지:   docker compose -f DB/docker-compose.yml down       (-v 로 데이터까지 삭제)
+#
+# ⚠ 아래 user/pass 는 "로컬 개발 전용" 더미값(진짜 시크릿 아님).
+#    .env 의 DATABASE_URL 과 반드시 일치시킬 것:
+#    DATABASE_URL=postgresql+psycopg://dev:devpass@localhost:5432/groupingdb
+#    실제 배포 DB(Supabase) 접속값은 .env 에만 두고 커밋하지 않는다.
+# ===========================================================================
+services:
+  db:
+    image: postgres:16
+    container_name: grouping_pg
+    environment:
+      POSTGRES_USER: dev
+      POSTGRES_PASSWORD: devpass      # 로컬 전용 더미값
+      POSTGRES_DB: groupingdb
+    ports:
+      - "5432:5432"
+    volumes:
+      - grouping_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dev -d groupingdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  grouping_pgdata:

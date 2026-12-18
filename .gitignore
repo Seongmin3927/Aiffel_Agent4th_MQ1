@@ -26,6 +26,12 @@ ENV/
 supabase/.temp/
 supabase/.branches/
 
+# ===== 로컬 DB 파일 (SQLite 폴백 — 개인정보 포함, 절대 커밋 금지) =====
+*.db
+*.sqlite
+*.sqlite3
+dev.db
+
 # ===== 업로드/산출물 (개인정보 포함 가능) =====
 uploads/
 data/

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}명단 · 청년부 조편성 보조{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>명단 <span class="badge">총 {{ members|length }}명</span></h1>
+  {% if notice %}<div class="alert ok">{{ notice }}</div>{% endif %}
+
+  {% if members %}
+    <table>
+      <thead>
+        <tr>
+          <th>이름</th><th>성별</th><th class="num">나이</th>
+          <th class="num">출석률</th><th>기존조</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in members %}
+        <tr>
+          <td>{{ m.name }}</td>
+          <td>{{ '남' if m.gender == 'M' else ('여' if m.gender == 'F' else '-') }}</td>
+          <td class="num">{{ m.age if m.age is not none else '-' }}</td>
+          <td class="num">{{ (m.attendance_rate * 100)|round(0)|int ~ '%' if m.attendance_rate is not none else '-' }}</td>
+          <td>{{ m.prev_group or '-' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="form-actions">
+      <a class="btn" href="/grouping">조편성 실행 →</a>
+    </div>
+  {% else %}
+    <p class="muted">아직 업로드된 명단이 없습니다.</p>
+    <div class="form-actions"><a class="btn" href="/upload">파일 업로드하기</a></div>
+  {% endif %}
+</div>
+{% endblock %}

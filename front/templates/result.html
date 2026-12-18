@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}편성 결과 · 청년부 조편성 보조{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>조편성 결과 <span class="badge">{{ view|length }}개 조 · 총 {{ total }}명</span></h1>
+  {% if notice %}<div class="alert ok">{{ notice }}</div>{% endif %}
+  <p class="muted">
+    각 조의 인원·성비·평균 출석률·평균 나이가 고르게 분포하도록 배정된 초안입니다.
+    {% if grouping_id %}<br>편성 ID: <code>{{ grouping_id }}</code>{% endif %}
+  </p>
+  <div class="form-actions">
+    <a class="btn secondary" href="/grouping">다시 편성</a>
+    <a href="/members">명단으로</a>
+  </div>
+</div>
+
+<div class="group-grid">
+  {% for grp in view %}
+  <div class="group-card">
+    <h3>{{ grp.group_no }}조 <span class="badge">{{ grp.stats.size }}명</span></h3>
+    <div class="stat-line">
+      남 {{ grp.stats.male }} · 여 {{ grp.stats.female }}{% if grp.stats.gender_unknown %} · 미상 {{ grp.stats.gender_unknown }}{% endif %}
+      <br>평균 출석률
+      {{ (grp.stats.avg_attendance * 100)|round(0)|int ~ '%' if grp.stats.avg_attendance is not none else '-' }}
+      · 평균 나이
+      {{ grp.stats.avg_age if grp.stats.avg_age is not none else '-' }}
+    </div>
+    <table>
+      <thead><tr><th>이름</th><th>성별</th><th class="num">나이</th><th class="num">출석률</th></tr></thead>
+      <tbody>
+        {% for m in grp.members %}
+        <tr>
+          <td>{{ m.name }}</td>
+          <td>{{ '남' if m.gender == 'M' else ('여' if m.gender == 'F' else '-') }}</td>
+          <td class="num">{{ m.age if m.age is not none else '-' }}</td>
+          <td class="num">{{ (m.attendance_rate * 100)|round(0)|int ~ '%' if m.attendance_rate is not none else '-' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
