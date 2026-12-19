@@ -37,6 +37,7 @@ from sqlalchemy import (
     Uuid,
     create_engine,
     select,
+    update,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import Engine
@@ -340,6 +341,38 @@ def upsert_members(
         out.append(member)
 
     session.flush()  # id 확정
+    return out
+
+
+def replace_members(
+    session: Session, owner_id: Any, records: Iterable[dict[str, Any]]
+) -> list[Member]:
+    """업로드 교체: 그 소유자의 **현재 명단을 새 업로드로 교체**한다.
+
+    서로 다른 청년부를 같은 계정에 올려도 섞이지 않도록, 업로드 시 기존 멤버를
+    모두 **비활성화(active=False)** 한 뒤 새 레코드만 **활성(active=True)** 으로 둔다.
+    `list_members`(기본 active_only=True)는 방금 올린 명단만 돌려주므로 조편성이
+    두 청년부로 섞이지 않는다.
+
+    **행을 삭제하지 않으므로**(= 비활성화만) 과거 편성 기록(groupings /
+    grouping_assignments)과 '이전 조' 참조(build_prev_pairs_from_db)는 그대로
+    보존된다 → 같은 청년부를 이어서 올릴 때 연도 간 중복 최소화가 계속 동작한다.
+    같은 이름이 다시 올라오면 기존 행을 갱신·재활성화한다(동일 id 유지).
+    """
+    oid = _as_uuid(owner_id)
+    # 1) 현재 소유자의 모든 멤버 비활성화 (행은 유지 → 편성 이력 보존)
+    session.execute(
+        update(Member)
+        .where(Member.owner_id == oid)
+        .values(active=False)
+        .execution_options(synchronize_session=False)
+    )
+    session.flush()
+    # 2) 새 레코드 upsert 후 활성화 (방금 올린 명단만 active)
+    out = upsert_members(session, oid, records)
+    for m in out:
+        m.active = True
+    session.flush()
     return out
 
 

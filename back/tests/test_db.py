@@ -28,6 +28,7 @@ from back.db import (
     list_groupings,
     list_members,
     members_to_records,
+    replace_members,
     save_grouping,
     upsert_members,
 )
@@ -126,6 +127,60 @@ def test_upsert_updates_not_duplicates(sqlite_sessions):
     assert len(a) == 6  # 중복 안 생김
     assert ga.age == 28
     assert abs(float(ga.attendance_rate) - 0.95) < 1e-9
+
+
+def test_replace_members_swaps_roster_but_keeps_history(sqlite_sessions):
+    """업로드 교체: 다른 청년부로 교체하면 현재 명단은 새 그룹만,
+    과거 편성·'이전 조' 기록은 보존(비활성화 방식)."""
+    Maker = sqlite_sessions
+
+    # 1) A 청년부 업로드 후 편성 저장(이력 생성)
+    with Maker.begin() as s:
+        replace_members(s, OWNER_A, _sample_records("A"))
+    with Maker.begin() as s:
+        members = list_members(s, OWNER_A)
+        result = assign_groups(members_to_records(members), 2, seed=7)
+        save_grouping(s, OWNER_A, result, members)
+
+    # 2) 다른 청년부 B 로 교체 업로드
+    with Maker.begin() as s:
+        replace_members(s, OWNER_A, _sample_records("B"))
+
+    with Maker() as s:
+        active = list_members(s, OWNER_A)                    # 기본 active_only=True
+        allm = list_members(s, OWNER_A, active_only=False)
+
+    # 현재 명단은 B 만(두 청년부가 섞이지 않음)
+    assert len(active) == 6
+    assert all(m.name.startswith("B-") for m in active)
+    assert not any(m.name.startswith("A-") for m in active)
+    # A 는 삭제가 아니라 비활성화로 남음(이력 보존)
+    assert any(m.name.startswith("A-") and not m.active for m in allm)
+    assert len(allm) == 12  # A(비활성) 6 + B(활성) 6
+
+    # 3) '이전 조' 기록 보존: 최근 편성(A)의 같은 조 쌍이 그대로 재구성됨
+    with Maker() as s:
+        pairs = build_prev_pairs_from_db(s, OWNER_A)
+    assert len(pairs) > 0
+    assert all(isinstance(p, frozenset) and len(p) == 2 for p in pairs)
+    names_in_pairs = set().union(*pairs)
+    assert all(n.startswith("A-") for n in names_in_pairs)  # A 멤버 이름으로 보존
+
+
+def test_replace_members_same_group_reactivates(sqlite_sessions):
+    """같은 청년부를 다시 올리면 기존 행을 재활성화·갱신(중복 없음, 동일 id)."""
+    Maker = sqlite_sessions
+    with Maker.begin() as s:
+        first = replace_members(s, OWNER_A, _sample_records("A"))
+        first_ids = {m.name: m.id for m in first}
+    with Maker.begin() as s:
+        replace_members(s, OWNER_A, _sample_records("A"))
+    with Maker() as s:
+        a = list_members(s, OWNER_A)
+        allm = list_members(s, OWNER_A, active_only=False)
+    assert len(a) == 6 and len(allm) == 6       # 중복 생성 없음
+    assert all(m.active for m in a)
+    assert {m.name: m.id for m in a} == first_ids  # 동일 id 유지(이력 FK 보존)
 
 
 # ---------------------------------------------------------------------------

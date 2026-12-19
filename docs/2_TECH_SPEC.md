@@ -142,7 +142,7 @@ create policy "owner can all" on members
 | POST | `/login` | 로그인(쿠키 발급) | - |
 | POST | `/logout` | 로그아웃 | ✅ |
 | GET | `/members` | 현재 명단 | ✅ |
-| POST | `/upload` | 업로드·파싱·저장 | ✅ |
+| POST | `/upload` | 업로드·파싱·**현재 명단 교체** 저장 | ✅ |
 | GET/POST | `/grouping` | 편성 화면 / 실행 | ✅ |
 | GET | `/grouping/{id}` | 편성 결과·통계 | ✅ |
 | GET | `/healthz` | 헬스체크 | - |

@@ -41,8 +41,8 @@ from back.db import (
     list_groupings,
     list_members,
     members_to_records,
+    replace_members,
     save_grouping,
-    upsert_members,
 )
 from back.grouping import assign_groups
 from back.parsing import ParsingError, parse_and_merge
@@ -254,10 +254,12 @@ async def upload_submit(
     members_file: Optional[UploadFile] = File(None),
     attendance_file: Optional[UploadFile] = File(None),
 ) -> Response:
-    """인적사항·출석부 2파일 → parse_and_merge → upsert_members(소유자 범위).
+    """인적사항·출석부 2파일 → parse_and_merge → replace_members(소유자 범위).
 
     파싱 예외(ParsingError 4종)는 **저장 전** 잡아 FR-5 사용자 안내로 변환한다.
     어느 파일이 members/attendance 인지는 폼이 구분해 전달(파서는 자동판별 안 함).
+    업로드는 **현재 명단을 교체**한다(서로 다른 청년부가 한 계정에서 섞이지 않도록).
+    기존 행은 비활성화만 하므로 과거 편성·'이전 조' 기록은 보존된다.
     """
     if (members_file is None or attendance_file is None
             or not members_file.filename or not attendance_file.filename):
@@ -289,7 +291,7 @@ async def upload_submit(
             error=f"업로드 파일을 처리할 수 없습니다: {e}", status_code=400,
         )
 
-    upsert_members(db, owner_id, records)  # get_db 가 요청 끝에 commit
+    replace_members(db, owner_id, records)  # 현재 명단 교체(이력 보존). 요청 끝에 commit
     return RedirectResponse("/members?uploaded=1", status_code=303)
 
 
