@@ -65,11 +65,13 @@ def test_parse_members_dummy():
 
 @requires_samples
 def test_parse_attendance_dummy():
-    agg = parse_attendance(ATTEND_XLSX)  # 기본: 전체 모임
+    agg = parse_attendance(ATTEND_XLSX)  # 기본: 전체 모임(모임종류별 집계)
     assert len(agg) == 44  # 4분기 합집합
-    for name, slot in agg.items():
-        assert slot["possible"] > 0
-        assert 0 <= slot["present"] <= slot["possible"]
+    for name, per_label in agg.items():
+        assert per_label  # 최소 한 종류 이상 집계
+        for label, slot in per_label.items():
+            assert slot["possible"] > 0  # 진행된 주차만 분모
+            assert 0 <= slot["present"] <= slot["possible"]
 
 
 @requires_samples
@@ -85,12 +87,12 @@ def test_parse_and_merge_dummy():
 
 @requires_samples
 def test_merge_known_rates():
-    """전체 모임 분모 기준(기본)의 알려진 값(±0.01)으로 회귀 고정."""
+    """산정 방식(진행 주차만 분모·모임종류별 평균)의 알려진 값(±0.01)으로 회귀 고정."""
     recs = parse_and_merge(MEMBERS_XLSX, ATTEND_XLSX, ref_year=REF_YEAR)
     by = {r["name"]: r for r in recs}
-    assert by["서연우"]["attendance_rate"] == pytest.approx(0.42, abs=0.01)
-    assert by["조지호"]["attendance_rate"] == pytest.approx(0.17, abs=0.01)
-    assert by["전수빈"]["attendance_rate"] == pytest.approx(0.03, abs=0.01)
+    assert by["서연우"]["attendance_rate"] == pytest.approx(0.71, abs=0.01)
+    assert by["조지호"]["attendance_rate"] == pytest.approx(0.28, abs=0.01)
+    assert by["전수빈"]["attendance_rate"] == pytest.approx(0.04, abs=0.01)
 
 
 @requires_samples
@@ -98,8 +100,12 @@ def test_sunday_only_denominator_differs():
     """특정 모임('주일예배')만 집계하면 전체 모임(기본)보다 분모가 작다."""
     allm = parse_attendance(ATTEND_XLSX)  # 기본: 전체 모임
     sunday = parse_attendance(ATTEND_XLSX, meeting_label="주일예배")  # 주일예배만
+
+    def total_possible(per_label):
+        return sum(v["possible"] for v in per_label.values())
+
     # 전체 모임의 분모가 주일예배보다 크다(여러 모임 포함).
-    assert allm["서연우"]["possible"] > sunday["서연우"]["possible"]
+    assert total_possible(allm["서연우"]) > total_possible(sunday["서연우"])
 
 
 @requires_samples

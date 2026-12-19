@@ -5,6 +5,8 @@
 - 🌐 **라이브 서비스**: https://aiffel-agent4th-mq1.onrender.com
 - 💻 **소스 저장소**: https://github.com/Seongmin3927/Aiffel_Agent4th_MQ1
 
+> **버전 v1.1.0** · 업데이트 **2026-12-19 17:55 (KST)** — 출석률 산정 방식 변경(상세: 아래 §9 변경 이력)
+
 ---
 
 ## 1. 서비스 개요
@@ -132,3 +134,14 @@ uvicorn back.main:app --reload
 | 기획 문서(PRD) | [docs/1_PRD.md](docs/1_PRD.md) |
 | 회고록 | [retrospective.md](retrospective.md) |
 | 시연 | 본 README **§2 시연(스크린샷)** |
+
+---
+
+## 9. 변경 이력
+
+| 버전 | 일시 (KST) | 내용 |
+|---|---|---|
+| **v1.1.0** | 2026-12-19 17:55 | **출석률 산정 방식(통계 기술) 변경** — 실제 진행된 주차만 분모에 포함하고, 모임종류별 비율을 평균. **사유: 출석률 과소평가 및 왜곡 방지.** (영향: 샘플 44명 평균 27.2%→45.4%, 상대 순위 유지) |
+| v1.0.0 | 2026-12-18 | MVP 최초 배포 — 업로드·파싱·조편성·인증·Render/Supabase 배포, 라이브 URL 공개 |
+
+> 전체 변경 로그는 [CHANGELOG.md](CHANGELOG.md) 참고.

@@ -1,7 +1,7 @@
 # 1. PRD — 제품 요구사항 정의서
 
 > 청년부 조편성 보조 웹앱 (MVP)
-> 최종 수정: 2026-12-18
+> 최종 수정: 2026-12-19
 
 ---
 
@@ -123,3 +123,4 @@
 | D9 | MVP 이메일 확인 OFF, 비밀번호는 길이·복잡도만, CAPTCHA/rate limit 생략 | MVP 범위 축소. 실서비스 전 §1.7-B에서 보강 |
 | D10 | 데이터 계층은 **`DATABASE_URL` 교체만으로 이식 가능**하게 구현(SQLAlchemy/psycopg) | 로컬 Postgres ↔ Supabase Postgres 이식 비용 최소화 |
 | D11 | `owner_id`는 Supabase 유저 UUID 저장, **로컬 DDL엔 `auth.users` FK 없음** | 로컬엔 auth 스키마가 없음. 소유자 통제는 로컬=앱레벨, Supabase=RLS |
+| D12 (2026-12-19) | 출석률 산정 방식(통계 기술) 변경: **실제 진행된 주차만 분모에 포함 + 모임종류별 비율의 평균** | 출석률 과소평가 및 왜곡 방지 |

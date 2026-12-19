@@ -14,12 +14,13 @@
 - attendance: 분기별 멀티헤더 시트. 행0=날짜, 행1=모임종류(주일예배/오후모임/청년모임/조별모임),
   열0=조, 열1=이름, 열2~=출석여부(bool). 분기별 명단이 다를 수 있음.
 
-출석률 분모 결정 (★핵심):
-- **전체 모임(주일예배·오후모임·청년모임·조별모임 4종 전부) 기준**을 기본으로 한다(사용자 결정, 2026-12-18).
-  → `meeting_label=None` 이 기본값.
-- 분기별 명단이 다르므로 **해당 인물이 등장(명단에 존재)한 시트의 (해당) 모임 주차만 분모**에 넣는다.
-  (= possible = 그 사람이 행을 가진 분기들의 집계 대상 열 수 합, present = 그 중 출석 True 수.)
-- 특정 모임만 집계하려면 `meeting_label`에 라벨(예: '주일예배')을 넘긴다.
+출석률 산정 (★핵심, 2026-12-19 변경 — 출석률 과소평가·왜곡 방지):
+- **실제 진행된 주차만 분모에 포함**: 한 주차(열)에 아무도 출석하지 않았으면(그 열에 출석 True 가
+  하나도 없으면) 아직 진행되지 않은/빈 주차로 보고 분모에서 제외한다.
+- **모임종류별 비율의 평균**: 전체 모임(주일예배·오후모임·청년모임·조별모임 등)을 각각
+  `출석 / 진행된 주차` 비율로 구한 뒤, 그 비율들을 **종류 균등 평균**해 출석률로 쓴다
+  (`meeting_label=None` 이 기본값; 특정 라벨을 주면 그 종류만 집계).
+- 분기별 명단이 다르므로, 각 사람은 **명단에 존재한 분기의 (진행된) 주차만** 집계 대상에 든다.
 """
 
 from __future__ import annotations
@@ -298,43 +299,60 @@ def parse_members(source: SourceType, *, ref_year: int | None = None) -> list[di
 
 def parse_attendance(
     source: SourceType, *, meeting_label: str | None = None
-) -> dict[str, dict[str, int]]:
-    """출석부(멀티헤더 다분기) → {이름: {'present': int, 'possible': int}}.
+) -> dict[str, dict[str, dict[str, int]]]:
+    """출석부(멀티헤더 다분기) → {이름: {모임종류: {'present': int, 'possible': int}}}.
 
-    meeting_label 가 None(기본)이면 **전체 모임** 출석값 열을 모두 집계한다(사용자 결정).
-    특정 라벨(예: '주일예배')을 주면 해당 모임종류 열만 집계한다.
-    possible 은 '그 사람이 명단에 존재(행을 가짐)한 시트의 집계 대상 주차 수'.
+    산정 규칙(출석률 과소평가·왜곡 방지):
+    - **실제 진행된 주차만 분모에 포함**한다. 한 주차(열)에 아무도 출석하지 않았으면
+      (= 그 열에 출석 True 가 하나도 없으면) 아직 진행되지 않은/빈 주차로 보고 분모에서 제외한다.
+    - 집계를 **모임종류(라벨)별로 분리**한다(비율 평균은 parse_and_merge 에서 수행).
+    - meeting_label 가 None(기본)이면 전체 모임종류를 각각 집계하고,
+      특정 라벨(예: '주일예배')을 주면 그 종류만 집계한다.
+    - possible 은 '그 사람이 명단에 존재한 분기의, 해당 종류의 **실제 진행된** 주차 수'.
     """
     sheets = _read_all_sheets(source)
-    agg: dict[str, dict[str, int]] = {}
+    agg: dict[str, dict[str, dict[str, int]]] = {}
 
     for _sheet_name, raw in sheets.items():
         if raw.shape[0] <= _ATT_DATA_START_ROW or raw.shape[1] <= _ATT_FIRST_VALUE_COL:
             continue  # 데이터가 없는 시트는 건너뛴다
 
-        # 집계 대상 열 선택
-        if meeting_label is None:
-            value_cols = list(range(_ATT_FIRST_VALUE_COL, raw.shape[1]))
-        else:
-            label_row = raw.iloc[_ATT_LABEL_ROW]
-            value_cols = [
-                c
-                for c in range(_ATT_FIRST_VALUE_COL, raw.shape[1])
-                if str(label_row.iloc[c]).strip() == meeting_label
-            ]
-        if not value_cols:
+        label_row = raw.iloc[_ATT_LABEL_ROW]
+        data = raw.iloc[_ATT_DATA_START_ROW:]
+
+        # 이름 있는 행만 대상(조 머리행/빈 행 제외)
+        named_rows = [
+            (name, row)
+            for _, row in data.iterrows()
+            if (name := _norm_name(row.iloc[_ATT_NAME_COL]))
+        ]
+        if not named_rows:
             continue
 
-        n_cols = len(value_cols)
-        data = raw.iloc[_ATT_DATA_START_ROW:]
-        for _, row in data.iterrows():
-            name = _norm_name(row.iloc[_ATT_NAME_COL])
-            if not name:
-                continue  # 조 머리행/빈 행 등 이름 없는 행 제외
-            slot = agg.setdefault(name, {"present": 0, "possible": 0})
-            # 명단에 존재한 분기 → 그 분기의 해당 모임 주차 전체를 분모에 더한다.
-            slot["possible"] += n_cols
-            for c in value_cols:
+        # 집계 대상 열(라벨 필터) 선택
+        candidate_cols = [
+            (c, str(label_row.iloc[c]).strip())
+            for c in range(_ATT_FIRST_VALUE_COL, raw.shape[1])
+            if meeting_label is None
+            or str(label_row.iloc[c]).strip() == meeting_label
+        ]
+        if not candidate_cols:
+            continue
+
+        # 실제 진행된 주차만: 이름 있는 행 중 1명 이상 출석한 열만 분모 대상으로 남긴다.
+        held_cols = [
+            (c, label)
+            for (c, label) in candidate_cols
+            if any(_truthy(row.iloc[c]) for _name, row in named_rows)
+        ]
+        if not held_cols:
+            continue
+
+        for name, row in named_rows:
+            per_label = agg.setdefault(name, {})
+            for c, label in held_cols:
+                slot = per_label.setdefault(label, {"present": 0, "possible": 0})
+                slot["possible"] += 1  # 진행된 주차 1회
                 if _truthy(row.iloc[c]):
                     slot["present"] += 1
     return agg
@@ -366,23 +384,34 @@ def parse_and_merge(
 ) -> list[dict]:
     """인적사항 + 출석부를 **이름 키**로 병합해 출석률 포함 레코드를 돌려준다.
 
-    출석률 분모는 기본 **전체 모임**(meeting_label=None). 특정 모임만 쓰려면 라벨 전달.
+    출석률 = 모임종류별 비율(출석/진행된 주차)의 **종류 균등 평균**(기본 meeting_label=None).
+    특정 모임만 쓰려면 라벨 전달. 진행되지 않은/빈 주차는 분모에서 제외한다.
 
     반환: list[dict], 각 레코드 키
       - name           : str (병합 키, 공백 정리됨)
       - gender         : 'M' | 'F' | None
       - age            : int | None
       - birth_year     : int | None
-      - attendance_rate: float 0.0~1.0 (출석 데이터 없으면 0.0)
+      - attendance_rate: float 0.0~1.0 (진행된 주차만 분모·모임종류별 평균, 데이터 없으면 0.0)
       - prev_group     : str | None (기존조, M2 '이전 조' 시드)
     """
     members = parse_members(members_source, ref_year=ref_year)
     attendance = parse_attendance(attendance_source, meeting_label=meeting_label)
 
     for rec in members:
-        slot = attendance.get(rec["name"])
-        if slot and slot["possible"] > 0:
-            rate = slot["present"] / slot["possible"]
+        per_label = attendance.get(rec["name"])
+        # 모임종류별 비율(출석/진행된 주차)을 구해 **종류 균등 평균**한다.
+        label_rates = (
+            [
+                slot["present"] / slot["possible"]
+                for slot in per_label.values()
+                if slot["possible"] > 0
+            ]
+            if per_label
+            else []
+        )
+        if label_rates:
+            rate = sum(label_rates) / len(label_rates)
             # 부동소수 안전 클램프
             rec["attendance_rate"] = max(0.0, min(1.0, round(rate, 4)))
         else:
